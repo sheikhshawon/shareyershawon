@@ -1,0 +1,202 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  ADMIN
+}
+
+enum ContentStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum SubscriberStatus {
+  ACTIVE
+  UNSUBSCRIBED
+}
+
+enum ContactMessageStatus {
+  UNREAD
+  READ
+}
+
+model User {
+  id             String    @id @default(cuid())
+  name           String?
+  email          String    @unique
+  imageUrl       String?   @map("image_url")
+  role           UserRole  @default(ADMIN)
+  authProvider   String?   @map("auth_provider")
+  authProviderId String?   @map("auth_provider_id")
+  lastLoginAt    DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  blogPosts BlogPost[]
+  projects  Project[]
+
+  @@index([role])
+  @@index([createdAt])
+  @@map("users")
+}
+
+model Project {
+  id            String        @id @default(cuid())
+  title         String
+  slug          String        @unique
+  summary       String?       @db.Text
+  description   String?       @db.Text
+  coverImageUrl String?       @map("cover_image_url")
+  gallery       Json?
+  clientName    String?       @map("client_name")
+  industry      String?
+  services      String[]
+  technologies  String[]
+  outcomes      Json?
+  status        ContentStatus @default(DRAFT)
+  isFeatured    Boolean       @default(false) @map("is_featured")
+  publishedAt   DateTime?     @map("published_at") @db.Timestamptz(6)
+  authorId      String?       @map("author_id")
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  author User? @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([status, publishedAt])
+  @@index([isFeatured, status])
+  @@index([authorId])
+  @@index([createdAt])
+  @@map("projects")
+}
+
+model BlogPost {
+  id                 String        @id @default(cuid())
+  title              String
+  slug               String        @unique
+  excerpt            String?       @db.Text
+  content            String        @db.Text
+  coverImageUrl      String?       @map("cover_image_url")
+  status             ContentStatus @default(DRAFT)
+  readingTimeMinutes Int?          @map("reading_time_minutes")
+  seoTitle           String?       @map("seo_title")
+  seoDescription     String?       @map("seo_description") @db.Text
+  publishedAt        DateTime?     @map("published_at") @db.Timestamptz(6)
+  categoryId         String        @map("category_id")
+  authorId           String?       @map("author_id")
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  category BlogCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  author   User?        @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([status, publishedAt])
+  @@index([categoryId, status])
+  @@index([authorId])
+  @@index([createdAt])
+  @@map("blog_posts")
+}
+
+model BlogCategory {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?  @db.Text
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  posts BlogPost[]
+
+  @@index([sortOrder])
+  @@index([createdAt])
+  @@map("blog_categories")
+}
+
+model Subscriber {
+  id             String           @id @default(cuid())
+  email          String           @unique
+  name           String?
+  source         String?
+  status         SubscriberStatus @default(ACTIVE)
+  mailchimpId    String?          @unique @map("mailchimp_id")
+  consentAt      DateTime?        @map("consent_at") @db.Timestamptz(6)
+  unsubscribedAt DateTime?        @map("unsubscribed_at") @db.Timestamptz(6)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status, createdAt])
+  @@index([source])
+  @@map("subscribers")
+}
+
+model ContactMessage {
+  id         String               @id @default(cuid())
+  name       String
+  email      String
+  company    String?
+  subject    String?
+  message    String               @db.Text
+  sourcePage String?              @map("source_page")
+  status     ContactMessageStatus @default(UNREAD)
+  ipHash     String?              @map("ip_hash")
+  userAgent  String?              @map("user_agent") @db.Text
+  notifiedAt DateTime?            @map("notified_at") @db.Timestamptz(6)
+  createdAt  DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status, createdAt])
+  @@index([email])
+  @@index([createdAt])
+  @@map("contact_messages")
+}
+
+model PageView {
+  id        String   @id @default(cuid())
+  path      String
+  referrer  String?
+  userAgent String?  @map("user_agent") @db.Text
+  country   String?
+  device    String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([path, createdAt])
+  @@index([country, createdAt])
+  @@index([device, createdAt])
+  @@index([createdAt])
+  @@map("page_views")
+}
+
+model Event {
+  id        String   @id @default(cuid())
+  type      String
+  path      String?
+  metadata  Json?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([type, createdAt])
+  @@index([path, createdAt])
+  @@index([createdAt])
+  @@map("events")
+}
+
+model Setting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     Json
+  group     String?
+  isPublic  Boolean  @default(false) @map("is_public")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([group])
+  @@index([isPublic])
+  @@map("settings")
+}
