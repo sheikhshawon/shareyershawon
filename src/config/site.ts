@@ -1,7 +1,9 @@
 import type { SiteConfig } from "@/types";
 
+import { siteContentConfig } from "@/content/site-config";
+import { socialLinksContent } from "@/content/social-links";
+
 export const siteConfig: SiteConfig = {
-  name: "Shawon Sheikh",
-  description: "Personal portfolio platform for Shawon Sheikh.",
-  url: "http://localhost:3000",
+  ...siteContentConfig,
+  socialLinks: socialLinksContent.map(({ label, href }) => ({ label, href })),
 };
